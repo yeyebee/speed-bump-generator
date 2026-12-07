@@ -1,0 +1,19 @@
+# ── 빌드 산출물 (Arduino IDE / arduino-cli) ──────────
+build/
+*.hex
+*.elf
+*.bin
+*.o
+*.d
+
+# ── 편집기 · OS ──────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ── 로컬 전용 (저장소 대상 아님) ─────────────────────
+export/
+local/
+.claude/

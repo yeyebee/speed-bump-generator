@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>방지턱 발전기 · 결선과 동작</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #f6f5ef; --ink: #202e2b; --dim: #52615a; --line: #c7cdc3;
+  --green: #205b47; --tint: #e2eee3; --alarm: #9d3a20; --alarm-tint: #f8e4d8;
+  --mono: "IBM Plex Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.65 "Inter","Malgun Gothic","Apple SD Gothic Neo",sans-serif; word-break: keep-all; }
+main { max-width: 1024px; margin: auto; padding: 48px 24px 70px; }
+header { display: flex; align-items: end; justify-content: space-between; gap: 24px; border-top: 4px solid var(--ink); padding: 22px 0 24px; }
+h1,h2,h3,p { margin: 0; }
+h1 { font-size: clamp(2.15rem,5vw,3.7rem); line-height: 1.14; letter-spacing: -.075em; }
+header p { margin-top: 8px; color: var(--dim); }
+nav { display: flex; gap: 20px; flex-wrap: wrap; font-size: .9rem; }
+a { color: var(--green); text-underline-offset: .18em; }
+section { margin-top: 24px; background: #fffef9; padding: 24px; border: 1px solid var(--line); border-radius: 12px; scroll-margin-top: 14px; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+h2 { font-size: 1.4rem; line-height: 1.3; letter-spacing: -.045em; }
+h3 { font-size: 1rem; }
+.sub,.note { color: var(--dim); font-size: .85rem; }
+.cols { display: grid; grid-template-columns: minmax(0,1.22fr) minmax(0,1fr); gap: 26px; align-items: stretch; }
+button, select { color: inherit; font: inherit; line-height: 1.4; cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #1780a1; outline-offset: 3px; }
+.module { padding: 20px; border-radius: 10px; color: #f3f8ef; background: #273831; border: 2px solid #1c2a24; box-shadow: inset 0 0 0 1px #59675c; align-self: start; }
+.silk { display: flex; justify-content: space-between; gap: 10px; color: #c7d9cd; font: .75rem/1.6 var(--mono); }
+.lcd { margin: 12px 0 18px; padding: 16px 14px; background: #b7cc4f; border: 3px solid #151e1a; outline: 1px solid #6d796c; border-radius: 6px; display: grid; gap: 6px; box-shadow: inset 0 0 18px #8fa53a; }
+.lcd-row { display: grid; grid-template-columns: repeat(16, minmax(0,1fr)); gap: clamp(1px,.35vw,3px); }
+.lcd-row span { display: grid; place-items: center; aspect-ratio: 5 / 8; background: #a9bf45; color: #18220d; font: 700 clamp(.8rem,2.5vw,1.3rem)/1 var(--mono); white-space: pre; border-radius: 1px; }
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.keys button { min-height: 43px; padding: 8px; border-radius: 5px; border: 1px solid #bdc9ba; background: #deeadb; color: #192d22; font-weight: 700; }
+.keys .wide { grid-column: 1 / -1; background: #344940; border-color: #809587; color: #f1f9eb; }
+.keys button:active,.pin:active { transform: translateY(1px); }
+.readout { align-self: start; }
+.state-row { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 7px 0 12px; }
+.state { display: inline-flex; align-items: center; gap: .45em; border-radius: 100px; padding: .12em .85em; background: #e7e9e4; color: #34423b; font-weight: 700; font-size: .88rem; }
+.state::before { content: ""; width: 8px; height: 8px; background: currentColor; border-radius: 100%; }
+.state.lit { background: var(--tint); color: var(--green); }
+.state.empty { background: var(--alarm-tint); color: var(--alarm); }
+.outputs { display: flex; margin: 12px 0 14px; gap: 14px; }
+.outputs div { flex: 1; border-left: 3px solid #bdc9c0; padding-left: 10px; }
+.outputs dt { color: var(--dim); font-size: .85rem; }
+.outputs dd { margin: 0; font: bold 1.08rem/1.3 var(--mono); }
+.outputs .on { border-color: var(--green); color: var(--green); }
+.cds { margin: 0 0 14px; }
+.cds-head { display: flex; justify-content: space-between; font-size: .85rem; color: var(--dim); }
+.cds-head b { font: bold .92rem/1.5 var(--mono); color: var(--ink); }
+.track { position: relative; height: 12px; margin: 6px 0 4px; background: #e9ece4; border: 1px solid var(--line); border-radius: 100px; }
+.track .hold { position: absolute; top: 0; bottom: 0; left: 63.5%; width: 14.7%; background: #cfe0cf; border-inline: 1px solid #8fa893; }
+.track .dot { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; background: var(--ink); border: 2px solid #fffef9; border-radius: 100%; transition: left .12s linear; }
+.scale { position: relative; height: 1.3em; font: .72rem/1.3 var(--mono); color: var(--dim); }
+.scale span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.scale span:first-child { left: 0; transform: none; } .scale span:last-child { right: 0; transform: none; }
+.options { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 10px; }
+.options button, .options select { background: #fff; border: 1px solid var(--line); padding: 6px 10px; border-radius: 5px; font-size: .86rem; }
+.options button[aria-pressed=true] { background: #285840; border-color: #285840; color: #fff; }
+label { cursor: pointer; font-size: .85rem; }
+input { accent-color: var(--green); }
+#event { min-height: 3.2em; }
+.log { margin: 18px 0 0; padding: 12px 14px; min-height: 11.2em; background: #1c2723; color: #d7e6d2; border-radius: 6px; font: .76rem/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.schematic { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 22px 14px; background-color: #eaf0e8; background-image: radial-gradient(#b5c4b6 1px,transparent 1px); background-size: 14px 14px; border-radius: 8px; }
+.bank { display: grid; gap: 12px; }
+.pin { position: relative; justify-self: stretch; text-align: center; padding: 7px 3px; background: #fbfcf8; border: 1px solid #96a89a; border-radius: 4px; font-size: .85rem; font-weight: 600; z-index: 1; }
+.pin b { display: block; color: var(--green); font: bold .78rem/1.4 var(--mono); }
+.pin[aria-pressed=true] { background: #285840; border-color: #285840; color: white; }
+.pin[aria-pressed=true] b { color: #d1edcb; }
+.chip { position: relative; z-index: 0; display: grid; align-content: center; justify-items: center; width: clamp(82px,10vw,115px); margin: 0 12px; height: 218px; background: #273c32; color: #e3eee2; border: 3px solid #778e79; outline: 1px solid #38533f; border-radius: 8px; font: bold clamp(.7rem,1.7vw,.9rem)/1.5 var(--mono); text-align: center; }
+.chip small { font-size: .75em; font-weight: normal; color: #c0d3c3; }
+.chip::before,.chip::after { content: ""; position: absolute; top: 12%; bottom: 12%; width: 14px; background: repeating-linear-gradient(to bottom,#789178 0 2px,transparent 2px 25%); border-bottom: 2px solid #789178; }
+.chip::before { right: 100%; } .chip::after { left: 100%; }
+.details { align-self: center; }
+.details h3 { font-size: 1.15rem; }
+.details output { display: block; margin: 5px 0 8px; font: 700 .93rem/1.5 var(--mono); color: var(--green); }
+.details p { font-size: .93rem; }
+.wiring-note { margin-top: 14px; font-size: .88rem; color: var(--dim); }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th,td { padding: 9px 8px; vertical-align: top; border-top: 1px solid var(--line); text-align: left; }
+thead th { font-size: .85rem; color: var(--dim); }
+tbody th { white-space: nowrap; }
+td code { font: .88rem/1.4 var(--mono); white-space: pre; background: #eef2e6; padding: .1em .4em; border-radius: 3px; }
+footer { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 18px; font-size: .85rem; }
+@media(max-width: 680px) {
+  main { padding: 18px 12px 36px; } header { display: block; padding-bottom: 6px; } nav { margin-top: 12px; }
+  section { margin-top: 16px; padding: 16px; } .cols { grid-template-columns: 1fr; gap: 16px; }
+  .section-head { flex-wrap: wrap; gap: 3px 12px; } .module { padding: 15px; } td,th { padding: 7px 4px; }
+  .lcd { padding: 12px 10px; } .outputs { flex-wrap: wrap; } .scale span:last-child { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .track .dot { transition: none; } }
+@media print { main { padding: 0; } section { break-inside: avoid; } nav,.keys,.options,footer { display: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>방지턱 발전기</h1><p>Arduino Nano · 결선과 동작</p></div>
+    <nav aria-label="카드 탐색"><a href="#sim">동작 시험</a><a href="#wiring">핀 결선</a><a href="#states">상태표</a></nav>
+  </header>
+
+  <section id="sim" aria-labelledby="sim-title">
+    <div class="section-head"><h2 id="sim-title">동작 시뮬레이터</h2><span class="sub">차량을 지나가게 한 뒤 조도센서를 가려 보세요.</span></div>
+    <div class="cols">
+      <div class="module">
+        <div class="silk"><span>LCD 1602</span><span>16 × 2 · I²C 0x27</span></div>
+        <div class="lcd" id="lcd" role="img" aria-label="모의 LCD 화면">
+          <div class="lcd-row"></div>
+          <div class="lcd-row"></div>
+        </div>
+        <div class="keys">
+          <button type="button" id="strong">세게 통과</button>
+          <button type="button" id="weak">살살 통과</button>
+          <button type="button" id="double" class="wide">앞·뒤 바퀴 연속 타격</button>
+        </div>
+      </div>
+      <div class="readout">
+        <div class="state-row"><h3>장치 상태</h3><span class="state" id="state" role="status">낮 · 대기</span></div>
+        <dl class="outputs">
+          <div><dt>LED · D13</dt><dd id="led">OFF</dd></div>
+          <div><dt>배터리</dt><dd id="battery">0.00 mAh</dd></div>
+          <div><dt>차량 감지</dt><dd id="armed">준비 중</dd></div>
+        </dl>
+        <div class="cds">
+          <div class="cds-head"><span>조도센서 · A1</span><b id="darkval">dark 530</b></div>
+          <div class="track" id="track" role="meter" aria-label="어두움 값" aria-valuemin="0" aria-valuemax="1023" aria-valuenow="530"><i class="hold"></i><i class="dot" id="dot"></i></div>
+          <div class="scale"><span>밝음</span><span style="left:63.5%">650 낮</span><span style="left:78.2%">800 밤</span><span>어두움</span></div>
+        </div>
+        <div class="options">
+          <button type="button" id="cover" aria-pressed="false">조도센서 가리기</button>
+          <label><input type="checkbox" id="nowall"> 빛 차단 벽 빼기</label>
+        </div>
+        <div class="options">
+          <label>시간 <select id="speed"><option value="1">×1</option><option value="10">×10</option><option value="60">×60</option></select></label>
+          <button type="button" id="add10">+10 mAh</button>
+          <button type="button" id="full">만충</button>
+          <button type="button" id="reset">전원 리셋</button>
+        </div>
+        <p class="note" id="event" role="status"></p>
+      </div>
+    </div>
+    <pre class="log" id="log" aria-label="시리얼 로그"></pre>
+  </section>
+
+  <section id="wiring" aria-labelledby="wiring-title">
+    <div class="section-head"><h2 id="wiring-title">핀 결선</h2><span class="sub">신호별 연결도 · 핀을 누르면 배선을 볼 수 있습니다.</span></div>
+    <div class="cols">
+      <div class="schematic" role="group" aria-label="신호별 연결도">
+        <div class="bank">
+          <button type="button" class="pin" data-pin="a2"><b>A2</b>압전 1</button>
+          <button type="button" class="pin" data-pin="a3"><b>A3</b>압전 2</button>
+          <button type="button" class="pin" data-pin="a6"><b>A6</b>압전 3</button>
+          <button type="button" class="pin" data-pin="a7"><b>A7</b>압전 4</button>
+        </div>
+        <div class="chip">Arduino<small>Nano</small></div>
+        <div class="bank">
+          <button type="button" class="pin" data-pin="a1"><b>A1</b>조도센서</button>
+          <button type="button" class="pin" data-pin="a4"><b>A4</b>LCD SDA</button>
+          <button type="button" class="pin" data-pin="a5"><b>A5</b>LCD SCL</button>
+          <button type="button" class="pin" data-pin="d13"><b>D13</b>LED</button>
+        </div>
+      </div>
+      <div class="details" aria-live="polite"><h3 id="part-name"></h3><output id="part-path"></output><p id="part-note"></p></div>
+    </div>
+    <p class="wiring-note">모든 부품은 Nano와 GND를 공유합니다. A0는 비워 두고 펌웨어의 채널 목록에서도 뺍니다. 조도센서와 LED 사이에는 빛을 막는 벽을 세웁니다.</p>
+  </section>
+
+  <section id="states" aria-labelledby="states-title">
+    <div class="section-head"><h2 id="states-title">상태별 표시와 출력</h2></div>
+    <table><thead><tr><th>상태</th><th>LCD 2행</th><th>LED</th><th>배터리</th></tr></thead>
+      <tbody>
+        <tr><th>낮</th><td><code>C:3    DAY  OFF </code></td><td>꺼짐</td><td>그대로</td></tr>
+        <tr><th>밤 · 잔량 있음</th><td><code>C:3    NIGHT ON </code></td><td>켜짐</td><td>1초에 0.1 mAh씩 감소</td></tr>
+        <tr><th>밤 · 방전</th><td><code>C:3    NIGHT EMP</code></td><td>꺼짐</td><td>0 mAh</td></tr>
+        <tr><th>차량 통과 직후 2초</th><td><code>C:3   CAR!+ 7mAh</code></td><td>상태 유지</td><td>5~10 mAh 충전</td></tr>
+      </tbody>
+    </table>
+    <p class="wiring-note">LCD 1행은 항상 잔량과 총량(<code style="font:.88rem var(--mono)">BAT   21/2500mAh</code>)을 보여 줍니다. 충전량은 실제 발전량을 잰 값이 아니라 통과 한 번마다 무작위로 더하는 가상 배터리입니다.</p>
+  </section>
+  <footer><a href="blog-post.md">제작 기록</a><a href="../README.md">배선·업로드 안내</a></footer>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+
+/* ───────── 핀 결선 ───────── */
+const piezoNote = "방지턱 모형 아래에 둔 압전 디스크입니다. 저항 없이 직결했고, 펌웨어는 평소 값(베이스라인)보다 250 이상 갑자기 오를 때만 타격으로 봅니다.";
+const connections = {
+  a2: ["압전 소자 1", "압전 (+) → A2 · (−) → GND", piezoNote],
+  a3: ["압전 소자 2", "압전 (+) → A3 · (−) → GND", piezoNote],
+  a6: ["압전 소자 3", "압전 (+) → A6 · (−) → GND", piezoNote + " A6은 아날로그 입력 전용 핀입니다."],
+  a7: ["압전 소자 4", "압전 (+) → A7 · (−) → GND", piezoNote + " A7은 아날로그 입력 전용 핀입니다."],
+  a1: ["조도센서 (CDS)", "5V → CDS → A1 → 저항 → GND", "어두워지면 A1 전압이 내려갑니다. 펌웨어는 이를 어두움 값(0~1023)으로 바꿔 800 이상이면 밤, 650 이하면 낮으로 판정하고 그 사이에서는 지금 상태를 유지합니다."],
+  a4: ["LCD 데이터", "A4 → SDA", "1602 LCD의 I²C 백팩입니다. VCC는 5V에 연결합니다. 주소는 0x27과 0x3F를 차례로 찾아 씁니다."],
+  a5: ["LCD 클록", "A5 → SCL", "SDA는 A4에 연결합니다. 글자가 보이지 않으면 백팩 뒷면의 가변저항으로 명암을 맞춥니다."],
+  d13: ["LED", "D13 → 저항 220Ω → LED → GND", "밤이고 배터리 잔량이 있을 때 켜집니다. 보드의 내장 LED도 함께 켜집니다. LED 빛이 조도센서에 닿으면 밤과 낮이 번갈아 뒤집히므로 둘 사이를 벽으로 막습니다."]
+};
+const pins = [...document.querySelectorAll(".pin")];
+function selectPin(key) {
+  const [name, path, note] = connections[key];
+  byId("part-name").textContent = name;
+  byId("part-path").textContent = path;
+  byId("part-note").textContent = note;
+  pins.forEach(pin => pin.setAttribute("aria-pressed", String(pin.dataset.pin === key)));
+}
+pins.forEach(pin => pin.addEventListener("click", () => selectPin(pin.dataset.pin)));
+selectPin("a2");
+
+/* ───────── 동작 시뮬레이터 (펌웨어와 같은 상수) ───────── */
+const TICK = 50;                                             // CDS 샘플 주기 (ms)
+const NIGHT_ENTER = 800, DAY_ENTER = 650, STABLE_MS = 500;   // 주/야 판정
+const TRIGGER = 250, QUIET_MS = 1500, LOCKOUT_MS = 2000;     // 차량 1대 판정
+const FLASH_MS = 2000;                                       // 통과 직후 표시 시간
+const UNITS = 100, CAPACITY = 2500 * UNITS;                  // 내부 단위 0.01 mAh
+const CAR_MIN = 5 * UNITS, CAR_MAX = 10 * UNITS, DRAIN_PER_SEC = 10;
+
+let t, energy, cars, armed, lastHit, carStart, lastCarAt, lastCarAdd, drainAcc;
+let dark, isNight, candidate, candidateAt, ledOn, pending;
+let covered = false, speed = 1, carry = 0, lastReal = performance.now();
+const logLines = [];
+
+const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const mah = units => (units / UNITS).toFixed(2);
+const say = text => { byId("event").textContent = text; };
+function log(text) {
+  logLines.push("[" + (t / 1000).toFixed(1).padStart(5) + "s] " + text);
+  if (logLines.length > 7) logLines.shift();
+}
+
+function boot() {
+  t = 0; energy = 0; cars = 0; drainAcc = 0;
+  armed = false; lastHit = 0; carStart = 0;                  // 부팅 후 2초 동안은 세지 않는다
+  lastCarAt = -Infinity; lastCarAdd = 0; pending = [];
+  dark = covered ? 945 : 530;
+  isNight = dark >= NIGHT_ENTER; candidate = isNight; candidateAt = 0; ledOn = false;
+  logLines.length = 0;
+  log("READY  battery 0/2500 mAh  cds=" + (isNight ? "NIGHT" : "DAY"));
+  say("전원을 켰습니다. 배터리는 0 mAh에서 시작하고, 2초 뒤부터 차량을 셉니다.");
+}
+
+// 조도센서가 보는 밝기. 벽을 빼면 켜진 LED의 빛이 그대로 닿는다.
+function ambient() {
+  const lit = ledOn && byId("nowall").checked;
+  const base = covered ? (lit ? 545 : 945) : (lit ? 420 : 530);
+  return base + 12 * Math.sin(t / 700);
+}
+
+function hit(h) {
+  if (h.peak <= TRIGGER) {
+    log("PEAK ch" + h.ch + " max=" + h.peak + "  (below trigger, ignored)");
+    say("살살 지나갔습니다. 최대 " + h.peak + "로 기준 250을 넘지 못해 세지 않았습니다.");
+    return;
+  }
+  log("HIT ch" + h.ch + " delta=" + h.peak);
+  lastHit = t;
+  if (!armed) {
+    say(cars === 0 && t < LOCKOUT_MS ? "전원을 켠 뒤 2초 동안은 타격을 세지 않습니다."
+                                     : "잠금 시간 안에 들어온 타격입니다. 같은 차량으로 보고 세지 않았습니다.");
+    return;
+  }
+  armed = false; carStart = t; cars++;
+  const add = rand(CAR_MIN, CAR_MAX);
+  energy = Math.min(CAPACITY, energy + add);
+  lastCarAdd = add; lastCarAt = t;
+  log("*** CAR #" + cars + "  +" + mah(add) + " mAh  -> " + mah(energy) + " / 2500 mAh");
+  say("차량 " + cars + "대째입니다. " + mah(add) + " mAh를 충전했습니다.");
+}
+
+function tick() {
+  t += TICK;
+  while (pending.length && pending[0].at <= t) hit(pending.shift());
+
+  dark += (ambient() - dark) / 8;                            // 펌웨어의 1/8 평활
+  const wantNight = isNight ? dark > DAY_ENTER : dark >= NIGHT_ENTER;
+  if (wantNight !== candidate) { candidate = wantNight; candidateAt = t; }
+  if (wantNight !== isNight && t - candidateAt >= STABLE_MS) {
+    isNight = wantNight;
+    log((isNight ? "=== NIGHT (LED allowed)" : "=== DAY (LED off)") + "  dark=" + Math.round(dark));
+    say(isNight ? (energy > 0 ? "어두워졌습니다. 배터리로 LED를 켭니다." : "어두워졌지만 배터리가 비어 LED를 켜지 못합니다.")
+                : "밝아졌습니다. LED를 끕니다.");
+  }
+
+  if (!armed && t - lastHit >= QUIET_MS && t - carStart >= LOCKOUT_MS) {
+    armed = true;
+    log("armed (ready for next car)");
+  }
+
+  ledOn = isNight && energy > 0;
+  if (ledOn) {
+    drainAcc += DRAIN_PER_SEC * TICK;
+    energy = Math.max(0, energy - Math.floor(drainAcc / 1000));
+    drainAcc %= 1000;
+    if (energy === 0) {
+      ledOn = false;
+      log("=== EMPTY: battery depleted, LED off");
+      say("배터리를 다 썼습니다. 밤이어도 LED는 꺼집니다.");
+    }
+  }
+}
+
+function lcdLines() {
+  const line1 = "BAT " + String(Math.floor(energy / UNITS)).padStart(4) + "/2500mAh";
+  const count = "C:" + String(Math.min(cars, 999)).padEnd(3);
+  let line2;
+  if (t - lastCarAt < FLASH_MS) line2 = count + " CAR!+" + String(Math.floor(lastCarAdd / UNITS)).padStart(2) + "mAh";
+  else if (isNight) line2 = count + "  " + (energy > 0 ? "NIGHT ON " : "NIGHT EMP");
+  else line2 = count + "  DAY  OFF ";
+  return [line1, line2];
+}
+
+const cells = [];
+for (const row of document.querySelectorAll(".lcd-row")) {
+  for (let i = 0; i < 16; i++) cells.push(row.appendChild(document.createElement("span")));
+}
+
+function render() {
+  const text = lcdLines().join("");
+  cells.forEach((cell, i) => { if (cell.textContent !== text[i]) cell.textContent = text[i]; });
+  byId("lcd").setAttribute("aria-label", "모의 LCD 화면: " + lcdLines().join(" / "));
+
+  const state = byId("state");
+  state.textContent = !isNight ? "낮 · 대기" : energy > 0 ? "밤 · LED 켜짐" : "밤 · 방전";
+  state.className = "state" + (!isNight ? "" : energy > 0 ? " lit" : " empty");
+
+  byId("led").textContent = ledOn ? "ON" : "OFF";
+  byId("led").parentElement.classList.toggle("on", ledOn);
+  byId("battery").textContent = mah(energy) + " mAh";
+  byId("armed").textContent = armed ? "대기" : cars === 0 && t < LOCKOUT_MS ? "준비 중" : "잠금";
+
+  const shown = Math.round(dark);
+  byId("darkval").textContent = "dark " + shown;
+  byId("dot").style.left = (shown / 1023 * 100).toFixed(1) + "%";
+  byId("track").setAttribute("aria-valuenow", String(shown));
+  byId("log").textContent = logLines.join("\n");
+}
+
+function strike(peaks, gap) {
+  peaks.forEach((peak, i) => pending.push({ at: t + i * gap, peak, ch: rand(0, 3) }));
+  pending.sort((a, b) => a.at - b.at);
+}
+byId("strong").addEventListener("click", () => strike([rand(280, 450)], 0));
+byId("weak").addEventListener("click", () => strike([rand(120, 240)], 0));
+byId("double").addEventListener("click", () => strike([rand(280, 450), rand(280, 450)], 350));
+
+byId("cover").addEventListener("click", event => {
+  covered = !covered;
+  event.currentTarget.setAttribute("aria-pressed", String(covered));
+  event.currentTarget.textContent = covered ? "가린 손 떼기" : "조도센서 가리기";
+  say(covered ? "조도센서를 손으로 가렸습니다. 어두움 값이 800을 넘어 0.5초 유지되면 밤이 됩니다."
+              : "손을 뗐습니다. 어두움 값이 650 아래로 내려가 0.5초 유지되면 낮이 됩니다.");
+});
+byId("nowall").addEventListener("change", event => {
+  say(event.target.checked ? "벽을 뺐습니다. LED가 켜지면 그 빛이 조도센서에 닿아 밤과 낮이 번갈아 뒤집힙니다."
+                           : "벽을 다시 세웠습니다. LED 빛이 조도센서에 닿지 않습니다.");
+});
+byId("speed").addEventListener("change", event => { speed = Number(event.target.value); });
+byId("add10").addEventListener("click", () => {
+  energy = Math.min(CAPACITY, energy + 10 * UNITS);
+  log(">> energy +10 -> " + mah(energy) + " mAh");
+  say("시리얼 명령 e와 같습니다. 10 mAh를 넣었습니다. LED 100초 분량입니다.");
+});
+byId("full").addEventListener("click", () => {
+  energy = CAPACITY;
+  log(">> energy full -> " + mah(energy) + " mAh");
+  say("시리얼 명령 f와 같습니다. 2500 mAh로 가득 채웠습니다.");
+});
+byId("reset").addEventListener("click", () => { boot(); render(); });
+
+function frame() {
+  const nowReal = performance.now();
+  carry += Math.min(250, nowReal - lastReal) * speed;
+  lastReal = nowReal;
+  while (carry >= TICK) { tick(); carry -= TICK; }
+  render();
+}
+boot();
+render();
+setInterval(frame, 50);
+</script>
+</body>
+</html>
