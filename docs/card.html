@@ -132,10 +132,9 @@ footer { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 18px; font-size:
         </div>
         <div class="options">
           <button type="button" id="cover" aria-pressed="false">조도센서 가리기</button>
-          <label><input type="checkbox" id="nowall"> 빛 차단 벽 빼기</label>
+          <label>시간 <select id="speed"><option value="1">×1</option><option value="10">×10</option><option value="60">×60</option></select></label>
         </div>
         <div class="options">
-          <label>시간 <select id="speed"><option value="1">×1</option><option value="10">×10</option><option value="60">×60</option></select></label>
           <button type="button" id="add10">+10 mAh</button>
           <button type="button" id="full">만충</button>
           <button type="button" id="reset">전원 리셋</button>
@@ -166,7 +165,7 @@ footer { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 18px; font-size:
       </div>
       <div class="details" aria-live="polite"><h3 id="part-name"></h3><output id="part-path"></output><p id="part-note"></p></div>
     </div>
-    <p class="wiring-note">모든 부품은 Nano와 GND를 공유합니다. A0는 비워 두고 펌웨어의 채널 목록에서도 뺍니다. 조도센서와 LED 사이에는 빛을 막는 벽을 세웁니다.</p>
+    <p class="wiring-note">모든 부품은 Nano와 GND를 공유합니다. A0는 비워 두고 펌웨어의 채널 목록에서도 뺍니다. 조도센서는 LED 빛이 직접 닿지 않는 자리에 둡니다.</p>
   </section>
 
   <section id="states" aria-labelledby="states-title">
@@ -197,7 +196,7 @@ const connections = {
   a1: ["조도센서 (CDS)", "5V → CDS → A1 → 저항 → GND", "어두워지면 A1 전압이 내려갑니다. 펌웨어는 이를 어두움 값(0~1023)으로 바꿔 800 이상이면 밤, 650 이하면 낮으로 판정하고 그 사이에서는 지금 상태를 유지합니다."],
   a4: ["LCD 데이터", "A4 → SDA", "1602 LCD의 I²C 백팩입니다. VCC는 5V에 연결합니다. 주소는 0x27과 0x3F를 차례로 찾아 씁니다."],
   a5: ["LCD 클록", "A5 → SCL", "SDA는 A4에 연결합니다. 글자가 보이지 않으면 백팩 뒷면의 가변저항으로 명암을 맞춥니다."],
-  d13: ["LED", "D13 → 저항 220Ω → LED → GND", "밤이고 배터리 잔량이 있을 때 켜집니다. 보드의 내장 LED도 함께 켜집니다. LED 빛이 조도센서에 닿으면 밤과 낮이 번갈아 뒤집히므로 둘 사이를 벽으로 막습니다."]
+  d13: ["LED", "D13 → 저항 220Ω → LED → GND", "밤이고 배터리 잔량이 있을 때 켜집니다. 켜져 있는 동안 배터리가 1초에 0.1 mAh씩 줄어듭니다. 보드의 내장 LED도 함께 켜집니다."]
 };
 const pins = [...document.querySelectorAll(".pin")];
 function selectPin(key) {
@@ -242,11 +241,9 @@ function boot() {
   say("전원을 켰습니다. 배터리는 0 mAh에서 시작하고, 2초 뒤부터 차량을 셉니다.");
 }
 
-// 조도센서가 보는 밝기. 벽을 빼면 켜진 LED의 빛이 그대로 닿는다.
+// 조도센서가 보는 어두움 값. 실측: 사무실 조명 505~580, 손으로 가리면 930~957.
 function ambient() {
-  const lit = ledOn && byId("nowall").checked;
-  const base = covered ? (lit ? 545 : 945) : (lit ? 420 : 530);
-  return base + 12 * Math.sin(t / 700);
+  return (covered ? 945 : 530) + 12 * Math.sin(t / 700);
 }
 
 function hit(h) {
@@ -352,10 +349,6 @@ byId("cover").addEventListener("click", event => {
   event.currentTarget.textContent = covered ? "가린 손 떼기" : "조도센서 가리기";
   say(covered ? "조도센서를 손으로 가렸습니다. 어두움 값이 800을 넘어 0.5초 유지되면 밤이 됩니다."
               : "손을 뗐습니다. 어두움 값이 650 아래로 내려가 0.5초 유지되면 낮이 됩니다.");
-});
-byId("nowall").addEventListener("change", event => {
-  say(event.target.checked ? "벽을 뺐습니다. LED가 켜지면 그 빛이 조도센서에 닿아 밤과 낮이 번갈아 뒤집힙니다."
-                           : "벽을 다시 세웠습니다. LED 빛이 조도센서에 닿지 않습니다.");
 });
 byId("speed").addEventListener("change", event => { speed = Number(event.target.value); });
 byId("add10").addEventListener("click", () => {
